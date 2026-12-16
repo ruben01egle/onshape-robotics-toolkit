@@ -31,6 +31,7 @@ from onshape_robotics_toolkit.config import (
     record_variable_update,
     resolve_mate_armature,
     resolve_mate_dynamics_limits,
+    resolve_mate_joint_dynamics,
     resolve_mate_limits,
     resolve_part_name,
     save_active_session,
@@ -204,6 +205,27 @@ def test_mate_armature_round_trip(tmp_path: Path) -> None:
     # API limits recorded later must not drop the user armature
     record_mate_name("revolute_1", "Revolute 1", {"min": -1.0, "max": 1.0})
     assert resolve_mate_armature("revolute_1") == 0.012
+    get_active_session().reset()
+
+
+def test_mate_friction_damping_round_trip(tmp_path: Path) -> None:
+    get_active_session().reset()
+
+    config = ORTConfig(
+        names=NameOverrides(mates={"revolute_1": NameOverrideEntry(name="joint1", friction=0.309, damping=0.039)})
+    )
+    config_path = tmp_path / "dynamics.yaml"
+    config.save(config_path)
+
+    loaded = ORTConfig.load(config_path)
+    assert loaded.names.mates["revolute_1"].friction == 0.309
+    assert loaded.names.mates["revolute_1"].damping == 0.039
+    assert resolve_mate_joint_dynamics("revolute_1") == (0.039, 0.309)
+    assert resolve_mate_joint_dynamics("unknown") == (None, None)
+
+    # API limits recorded later must not drop the user friction/damping
+    record_mate_name("revolute_1", "Revolute 1", {"min": -1.0, "max": 1.0})
+    assert resolve_mate_joint_dynamics("revolute_1") == (0.039, 0.309)
     get_active_session().reset()
 
 

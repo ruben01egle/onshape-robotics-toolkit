@@ -349,6 +349,55 @@ def test_joint_armature_from_config() -> None:
         session.reset()
 
 
+def test_joint_dynamics_from_config() -> None:
+    """Test that friction/damping from the session config reach the joint's URDF <dynamics> and MJCF output."""
+    parent_key = PathKey(("parent",), ("parent",))
+    child_key = PathKey(("child",), ("child",))
+    used_names: set[str] = set()
+
+    session = get_active_session()
+    session.reset()
+    session.names.mates["revolute"] = NameOverrideEntry(name="revolute", friction=0.309, damping=0.039)
+    session.names.mates["slider"] = NameOverrideEntry(name="slider", friction=2.5)
+    try:
+        revolute_mate = _make_mate("revolute", MateType.REVOLUTE, ["parent"], ["child"])
+        joints, _ = get_robot_joint(parent_key, child_key, revolute_mate, IDENTITY_TF, used_names)
+        revolute_joint = joints[(parent_key, child_key)]
+        assert isinstance(revolute_joint, RevoluteJoint)
+
+        urdf = revolute_joint.to_xml()
+        assert urdf.find("dynamics").attrib == {"damping": "0.039", "friction": "0.309"}
+        parsed = RevoluteJoint.from_xml(urdf).dynamics
+        assert parsed is not None
+        assert (parsed.damping, parsed.friction) == (0.039, 0.309)
+
+        mjcf_root = ET.Element("body")
+        revolute_joint.to_mjcf(mjcf_root)
+        assert mjcf_root.find("joint").attrib["damping"] == "0.039"
+        assert mjcf_root.find("joint").attrib["frictionloss"] == "0.309"
+
+        # Only friction set: damping defaults to 0
+        slider_mate = _make_mate("slider", MateType.SLIDER, ["parent"], ["child"])
+        joints, _ = get_robot_joint(parent_key, child_key, slider_mate, IDENTITY_TF, used_names)
+        prismatic_joint = joints[(parent_key, child_key)]
+        assert isinstance(prismatic_joint, PrismaticJoint)
+        assert prismatic_joint.to_xml().find("dynamics").attrib == {"damping": "0", "friction": "2.5"}
+
+        mjcf_root = ET.Element("body")
+        prismatic_joint.to_mjcf(mjcf_root)
+        assert mjcf_root.find("joint").attrib["frictionloss"] == "2.5"
+        assert mjcf_root.find("joint").attrib["damping"] == "0.0"
+
+        # Neither configured: nothing is emitted
+        plain_mate = _make_mate("plain", MateType.REVOLUTE, ["parent"], ["child"])
+        joints, _ = get_robot_joint(parent_key, child_key, plain_mate, IDENTITY_TF, used_names)
+        plain_joint = joints[(parent_key, child_key)]
+        assert plain_joint.dynamics is None
+        assert plain_joint.to_xml().find("dynamics") is None
+    finally:
+        session.reset()
+
+
 def test_joint_naming_uniqueness() -> None:
     """Test that joint names are made unique when there are conflicts."""
     parent_key = PathKey(("parent",), ("parent",))

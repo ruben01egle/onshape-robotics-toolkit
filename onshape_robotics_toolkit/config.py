@@ -69,6 +69,7 @@ __all__ = [
     "record_variable_update",
     "resolve_mate_armature",
     "resolve_mate_dynamics_limits",
+    "resolve_mate_joint_dynamics",
     "resolve_mate_limits",
     "resolve_mate_name",
     "resolve_part_name",
@@ -171,6 +172,12 @@ class NameOverrideEntry(BaseModel):
     velocity: float | None = Field(default=None, description="Joint velocity limit for mates (rad/s or m/s).")
     armature: float | None = Field(
         default=None, description="Reflected drive inertia for mates (kg*m^2 or kg), exported as given."
+    )
+    friction: float | None = Field(
+        default=None, description="Joint friction for mates (N*m or N), exported as <dynamics friction>."
+    )
+    damping: float | None = Field(
+        default=None, description="Joint damping for mates (N*m*s/rad or N*s/m), exported as <dynamics damping>."
     )
 
 
@@ -591,6 +598,14 @@ def resolve_mate_armature(default_name: str) -> float | None:
     if entry is None:
         return None
     return entry.armature
+
+
+def resolve_mate_joint_dynamics(default_name: str) -> tuple[float | None, float | None]:
+    """Retrieve (damping, friction) for a mate from the active session config."""
+    entry = get_active_session().names.mates.get(default_name)
+    if entry is None:
+        return None, None
+    return entry.damping, entry.friction
 
 
 RECORDED_CONFIG_FILE = "ORT.recorded.yaml"

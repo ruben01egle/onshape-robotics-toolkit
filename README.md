@@ -117,6 +117,8 @@ names:
       effort: 150.0          # <limit effort="..."/>  (N*m for revolute, N for prismatic)
       velocity: 2.0          # <limit velocity="..."/> (rad/s for revolute, m/s for prismatic)
       armature: 0.012        # reflected drive inertia (kg*m^2 for revolute, kg for prismatic)
+      friction: 0.309        # <dynamics friction="..."/> (N*m for revolute, N for prismatic)
+      damping: 0.039         # <dynamics damping="..."/>  (N*m*s/rad for revolute, N*s/m for prismatic)
 ```
 
 - All fields are optional. `effort` and `velocity` default to `1.0` when not set; Onshape
@@ -132,6 +134,11 @@ names:
   parsers ignore it; read it from `joint/armature@value` in your own tooling. MJCF export
   writes it as MuJoCo's native `armature="..."` joint attribute. Without the field, nothing is
   emitted.
+- `friction` and `damping` are never computed, only exported as given, into the standard
+  `<dynamics damping="..." friction="..."/>` element of revolute and prismatic joints (not BALL
+  sub-joints, also in xacro output). If only one is set, the other is written as `0`; without
+  either, no `<dynamics>` element is emitted. MJCF export writes them as MuJoCo's `damping="..."`
+  and `frictionloss="..."` joint attributes.
 - The overrides only take effect if the config is loaded **before** the robot is built:
 
   ```python

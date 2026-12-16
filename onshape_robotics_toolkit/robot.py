@@ -27,6 +27,7 @@ from onshape_robotics_toolkit.config import (
     record_robot_config,
     resolve_mate_armature,
     resolve_mate_dynamics_limits,
+    resolve_mate_joint_dynamics,
     resolve_mate_limits,
     resolve_mate_name,
     resolve_part_name,
@@ -48,8 +49,8 @@ from onshape_robotics_toolkit.models.joint import (
     DummyJoint,
     FixedJoint,
     FloatingJoint,
+    JointDynamics,
     JointLimits,
-    # JointDynamics,
     JointMimic,
     JointType,
     PrismaticJoint,
@@ -357,6 +358,13 @@ def get_robot_joint(
         )
     # Reflected drive inertia is user-supplied only, never computed
     joint_armature = resolve_mate_armature(base_name)
+    # Damping/friction are user-supplied only; a missing one defaults to 0, neither set emits nothing
+    joint_damping, joint_friction = resolve_mate_joint_dynamics(base_name)
+    joint_dynamics = (
+        JointDynamics(damping=joint_damping or 0.0, friction=joint_friction or 0.0)
+        if joint_damping is not None or joint_friction is not None
+        else None
+    )
 
     if mate.mateType == MateType.REVOLUTE:
         # Extract limits with priority order:
@@ -398,7 +406,7 @@ def get_robot_joint(
             origin=origin,
             limits=revolute_limits,
             axis=Axis((0.0, 0.0, 1.0)),
-            # dynamics=JointDynamics(damping=0.1, friction=0.1),
+            dynamics=joint_dynamics,
             mimic=mimic,
             armature=joint_armature,
         )
@@ -450,7 +458,7 @@ def get_robot_joint(
                 upper=prismatic_upper,
             ),
             axis=Axis((0.0, 0.0, 1.0)),
-            # dynamics=JointDynamics(damping=0.1, friction=0.1),
+            dynamics=joint_dynamics,
             mimic=mimic,
             armature=joint_armature,
         )

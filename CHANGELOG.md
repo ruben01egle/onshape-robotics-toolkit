@@ -18,6 +18,7 @@
 
 ### Features
 
+* add `friction` and `damping` mate overrides in ORT.yaml, exported as the URDF `<dynamics>` element (MJCF `damping`/`frictionloss`) of revolute and prismatic joints
 * add `uniform_link_color` option to `Robot.from_graph()` (default gray `(0.5, 0.5, 0.5, 1.0)`) instead of a random color per link; pass `None` to restore the old random-per-part behavior
 * add `root_mate_name` parameter to `KinematicGraph.from_cad()` to select the kinematic root via a named mate-to-origin, avoiding the need for a throwaway dummy fixed part
 * move `xacro_export.py`'s URDF-to-xacro conversion into the package as `onshape_robotics_toolkit.formats.xacro`

@@ -834,6 +834,10 @@ class PrismaticJoint(BaseJoint):
         joint: _Element = SubElement(root, "joint", name=self.name, type=MJCF_JOINT_MAP[JointType(self.joint_type)])
         joint.set("pos", " ".join(map(str, self.origin.xyz)))
 
+        if self.dynamics:
+            joint.set("damping", str(self.dynamics.damping))
+            joint.set("frictionloss", str(self.dynamics.friction))
+
         if self.armature is not None:
             joint.set("armature", str(self.armature))
 
