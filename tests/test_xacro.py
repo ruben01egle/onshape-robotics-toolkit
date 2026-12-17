@@ -278,6 +278,32 @@ def test_tool_multiple_roots_raises(tool_dir: Path) -> None:
         _convert_tool(tool_dir)
 
 
+def test_transmissions_kept_and_prefixed(tmp_path: Path, tool_dir: Path) -> None:
+    transmission = """  <transmission name="{joint}_transmission">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="{joint}"><hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface></joint>
+    <actuator name="{joint}_motor"><mechanicalReduction>50</mechanicalReduction></actuator>
+  </transmission>
+</robot>"""
+    urdf = _write(
+        tmp_path / "arm_t" / "robotarm.urdf", ARM_URDF.replace("</robot>", transmission.format(joint="joint_1"))
+    )
+    xacro_path = tmp_path / "arm_t" / "robotarm.urdf.xacro"
+    convert_urdf_to_xacro(str(urdf), str(xacro_path), package_name=PACKAGE, mesh_dir=str(tmp_path / "arm_t" / "meshes"))
+    arm = _macro(xacro_path).find("transmission")
+    assert arm.get("name") == "joint_1_transmission"
+    assert arm.find("joint").get("name") == "joint_1"
+    assert arm.findtext("actuator/mechanicalReduction") == "50"
+
+    (tool_dir / "gripper_v1.urdf").write_text(
+        TOOL_URDF.replace("</robot>", transmission.format(joint="jaw_1_joint")), encoding="utf-8"
+    )
+    tool = _macro(_convert_tool(tool_dir)).find("transmission")
+    assert tool.get("name") == "gripper_v1_jaw_1_joint_transmission"
+    assert tool.find("joint").get("name") == "gripper_v1_jaw_1_joint"
+    assert tool.find("actuator").get("name") == "gripper_v1_jaw_1_joint_motor"
+
+
 def test_tool_movable_joints_kept_with_warning(tool_dir: Path) -> None:
     movable = TOOL_URDF.replace(
         '<joint name="jaw_1_joint" type="fixed">',

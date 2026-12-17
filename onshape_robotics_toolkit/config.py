@@ -69,6 +69,7 @@ __all__ = [
     "record_variable_update",
     "resolve_mate_armature",
     "resolve_mate_dynamics_limits",
+    "resolve_mate_gear_ratio",
     "resolve_mate_joint_dynamics",
     "resolve_mate_limits",
     "resolve_mate_name",
@@ -178,6 +179,10 @@ class NameOverrideEntry(BaseModel):
     )
     damping: float | None = Field(
         default=None, description="Joint damping for mates (N*m*s/rad or N*s/m), exported as <dynamics damping>."
+    )
+    gear_ratio: float | None = Field(
+        default=None,
+        description="Drive reduction for mates (motor rad per joint rad or m), exported as a URDF <transmission>.",
     )
 
 
@@ -606,6 +611,14 @@ def resolve_mate_joint_dynamics(default_name: str) -> tuple[float | None, float 
     if entry is None:
         return None, None
     return entry.damping, entry.friction
+
+
+def resolve_mate_gear_ratio(default_name: str) -> float | None:
+    """Retrieve the drive reduction (gear ratio) for a mate from the active session config."""
+    entry = get_active_session().names.mates.get(default_name)
+    if entry is None:
+        return None
+    return entry.gear_ratio
 
 
 RECORDED_CONFIG_FILE = "ORT.recorded.yaml"

@@ -247,7 +247,7 @@ def convert_urdf_to_xacro(
 
 
 def _prefix_names(robot_elem: ET._Element, prefix: str) -> None:
-    """Prefix every link/joint/visual/collision/material name and every reference to a link or joint."""
+    """Prefix every link/joint/visual/collision/material/transmission name and every reference to a link or joint."""
 
     def prefix_attr(element: ET._Element | None, attr: str) -> None:
         if element is not None and (value := element.get(attr)) is not None:
@@ -263,6 +263,10 @@ def _prefix_names(robot_elem: ET._Element, prefix: str) -> None:
     for tag in ("visual", "collision", "material"):
         for element in robot_elem.iter(tag):
             prefix_attr(element, "name")
+    for transmission in robot_elem.findall("transmission"):
+        prefix_attr(transmission, "name")
+        prefix_attr(transmission.find("joint"), "name")
+        prefix_attr(transmission.find("actuator"), "name")
 
 
 def _relocate_tool_meshes(robot_elem: ET._Element, mesh_dir: str, tool_name: str) -> None:

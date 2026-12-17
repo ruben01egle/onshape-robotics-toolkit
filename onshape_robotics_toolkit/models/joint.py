@@ -46,6 +46,39 @@ def armature_to_xml(root: _Element, armature: float | None) -> None:
         SubElement(root, "armature", value=format_number(armature))
 
 
+TRANSMISSION_TYPE = "transmission_interface/SimpleTransmission"
+TRANSMISSION_HARDWARE_INTERFACE = "hardware_interface/EffortJointInterface"
+
+
+def transmission_to_xml(root: _Element, joint_name: str, gear_ratio: float) -> _Element:
+    """
+    Append a standard URDF ``<transmission>`` for one joint to the ``<robot>`` element.
+
+    ``gear_ratio`` is written as the actuator's ``<mechanicalReduction>`` (motor rad per joint
+    rad for revolute joints, motor rad per joint m for prismatic joints).
+
+    Example output:
+    ```xml
+    <transmission name="axis5_transmission">
+        <type>transmission_interface/SimpleTransmission</type>
+        <joint name="axis5">
+            <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
+        </joint>
+        <actuator name="axis5_motor">
+            <mechanicalReduction>50</mechanicalReduction>
+        </actuator>
+    </transmission>
+    ```
+    """
+    transmission = SubElement(root, "transmission", name=f"{joint_name}_transmission")
+    SubElement(transmission, "type").text = TRANSMISSION_TYPE
+    joint = SubElement(transmission, "joint", name=joint_name)
+    SubElement(joint, "hardwareInterface").text = TRANSMISSION_HARDWARE_INTERFACE
+    actuator = SubElement(transmission, "actuator", name=f"{joint_name}_motor")
+    SubElement(actuator, "mechanicalReduction").text = format_number(gear_ratio)
+    return transmission
+
+
 def armature_from_xml(element: _Element) -> float | None:
     """Read the custom ``<armature value="..."/>`` child of a URDF joint, if present."""
     armature_element = element.find("armature")
@@ -418,6 +451,7 @@ class RevoluteJoint(BaseJoint):
         dynamics (JointDynamics): The dynamics of the joint.
         mimic (JointMimic): The mimic information for the joint.
         armature (float): Reflected drive inertia (kg*m^2), exported as a custom URDF element.
+        gear_ratio (float): Drive reduction, exported as a robot-level URDF ``<transmission>``.
 
     Methods:
         to_xml: Converts the revolute joint to an XML element.
@@ -450,6 +484,7 @@ class RevoluteJoint(BaseJoint):
     dynamics: JointDynamics | None = None
     mimic: JointMimic | None = None
     armature: float | None = None
+    gear_ratio: float | None = None
 
     def to_xml(self, root: Optional[_Element] = None) -> _Element:
         """
@@ -749,6 +784,7 @@ class PrismaticJoint(BaseJoint):
         dynamics (JointDynamics): The dynamics of the joint.
         mimic (JointMimic): The mimic information for the joint.
         armature (float): Reflected drive inertia (kg), exported as a custom URDF element.
+        gear_ratio (float): Drive reduction (motor rad per m), exported as a robot-level URDF ``<transmission>``.
 
     Methods:
         to_xml: Converts the prismatic joint to an XML element.
@@ -781,6 +817,7 @@ class PrismaticJoint(BaseJoint):
     dynamics: JointDynamics | None = None
     mimic: JointMimic | None = None
     armature: float | None = None
+    gear_ratio: float | None = None
 
     def to_xml(self, root: Optional[_Element] = None) -> _Element:
         """

@@ -10,7 +10,7 @@ from loguru import logger
 from lxml import etree as ET
 
 from onshape_robotics_toolkit.formats.base import RobotDeserializer, RobotSerializer
-from onshape_robotics_toolkit.models.joint import BaseJoint
+from onshape_robotics_toolkit.models.joint import BaseJoint, transmission_to_xml
 
 if TYPE_CHECKING:
     from onshape_robotics_toolkit.robot import Robot
@@ -63,13 +63,21 @@ class URDFSerializer(RobotSerializer):
                 logger.warning(f"Link {node} has no data.")
 
         # Add all joints
+        transmissions: list[tuple[str, float]] = []
         for parent, child in robot.edges:
             edge_data = robot.get_edge_data(parent, child)
             joint_data: Optional[BaseJoint] = edge_data.get("data") if edge_data else None
             if joint_data is not None:
                 joint_data.to_xml(robot_element)
+                gear_ratio = getattr(joint_data, "gear_ratio", None)
+                if gear_ratio is not None:
+                    transmissions.append((joint_data.name, gear_ratio))
             else:
                 logger.warning(f"Joint between {parent} and {child} has no data.")
+
+        # Add a transmission for every joint with a gear ratio from the config
+        for joint_name, gear_ratio in transmissions:
+            transmission_to_xml(robot_element, joint_name, gear_ratio)
 
         return ET.tostring(robot_element, pretty_print=True, encoding="unicode")
 

@@ -27,6 +27,7 @@ from onshape_robotics_toolkit.config import (
     record_robot_config,
     resolve_mate_armature,
     resolve_mate_dynamics_limits,
+    resolve_mate_gear_ratio,
     resolve_mate_joint_dynamics,
     resolve_mate_limits,
     resolve_mate_name,
@@ -358,6 +359,8 @@ def get_robot_joint(
         )
     # Reflected drive inertia is user-supplied only, never computed
     joint_armature = resolve_mate_armature(base_name)
+    # Drive reduction is user-supplied only, exported as a URDF <transmission>
+    joint_gear_ratio = resolve_mate_gear_ratio(base_name)
     # Damping/friction are user-supplied only; a missing one defaults to 0, neither set emits nothing
     joint_damping, joint_friction = resolve_mate_joint_dynamics(base_name)
     joint_dynamics = (
@@ -409,6 +412,7 @@ def get_robot_joint(
             dynamics=joint_dynamics,
             mimic=mimic,
             armature=joint_armature,
+            gear_ratio=joint_gear_ratio,
         )
 
     elif mate.mateType == MateType.FASTENED:
@@ -461,6 +465,7 @@ def get_robot_joint(
             dynamics=joint_dynamics,
             mimic=mimic,
             armature=joint_armature,
+            gear_ratio=joint_gear_ratio,
         )
 
     elif mate.mateType == MateType.BALL:

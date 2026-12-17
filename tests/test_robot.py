@@ -8,9 +8,11 @@ from threading import Lock
 from typing import Any
 
 import lxml.etree as ET
+import networkx as nx
 import numpy as np
 
 from onshape_robotics_toolkit.config import NameOverrideEntry, get_active_session
+from onshape_robotics_toolkit.formats import URDFSerializer
 from onshape_robotics_toolkit.graph import KinematicGraph
 from onshape_robotics_toolkit.models.assembly import MatedCS, MatedEntity, MateFeatureData, MateType
 from onshape_robotics_toolkit.models.joint import BaseJoint, FixedJoint, PrismaticJoint, RevoluteJoint
@@ -394,6 +396,49 @@ def test_joint_dynamics_from_config() -> None:
         plain_joint = joints[(parent_key, child_key)]
         assert plain_joint.dynamics is None
         assert plain_joint.to_xml().find("dynamics") is None
+    finally:
+        session.reset()
+
+
+def test_joint_gear_ratio_transmission_from_config() -> None:
+    """Test that gear_ratio from the session config is exported as a robot-level URDF <transmission>."""
+    parent_key = PathKey(("parent",), ("parent",))
+    child_key = PathKey(("child",), ("child",))
+    used_names: set[str] = set()
+
+    session = get_active_session()
+    session.reset()
+    session.names.mates["revolute"] = NameOverrideEntry(name="axis5", gear_ratio=50.0)
+    session.names.mates["slider"] = NameOverrideEntry(name="slider", gear_ratio=1256.6)
+    try:
+        robot = nx.DiGraph()
+        robot.name = "robot"
+        for mate_name, mate_type in (("revolute", MateType.REVOLUTE), ("slider", MateType.SLIDER)):
+            mate = _make_mate(mate_name, mate_type, ["parent"], ["child"])
+            joints, _ = get_robot_joint(parent_key, child_key, mate, IDENTITY_TF, used_names)
+            joint = joints[(parent_key, child_key)]
+            assert joint.to_xml().find("transmission") is None  # robot-level, not inside the joint
+            robot.add_edge(f"{mate_name}_parent", f"{mate_name}_child", data=joint)
+
+        plain_mate = _make_mate("plain", MateType.REVOLUTE, ["parent"], ["child"])
+        joints, _ = get_robot_joint(parent_key, child_key, plain_mate, IDENTITY_TF, used_names)
+        assert joints[(parent_key, child_key)].gear_ratio is None
+        robot.add_edge("plain_parent", "plain_child", data=joints[(parent_key, child_key)])
+
+        root = ET.fromstring(URDFSerializer().serialize(robot))
+        transmissions = root.findall("transmission")
+        assert [t.get("name") for t in transmissions] == ["axis5_transmission", "slider_transmission"]
+        # Transmissions follow all joints
+        tags = [child.tag for child in root]
+        assert tags.index("transmission") > max(i for i, tag in enumerate(tags) if tag == "joint")
+
+        axis5 = transmissions[0]
+        assert axis5.findtext("type") == "transmission_interface/SimpleTransmission"
+        assert axis5.find("joint").get("name") == "axis5"
+        assert axis5.findtext("joint/hardwareInterface") == "hardware_interface/EffortJointInterface"
+        assert axis5.find("actuator").get("name") == "axis5_motor"
+        assert axis5.findtext("actuator/mechanicalReduction") == "50"
+        assert transmissions[1].findtext("actuator/mechanicalReduction") == "1256.6"
     finally:
         session.reset()
 

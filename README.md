@@ -119,6 +119,7 @@ names:
       armature: 0.012        # reflected drive inertia (kg*m^2 for revolute, kg for prismatic)
       friction: 0.309        # <dynamics friction="..."/> (N*m for revolute, N for prismatic)
       damping: 0.039         # <dynamics damping="..."/>  (N*m*s/rad for revolute, N*s/m for prismatic)
+      gear_ratio: 50.0       # <transmission> mechanicalReduction (motor rad per joint rad, or per joint m)
 ```
 
 - All fields are optional. `effort` and `velocity` default to `1.0` when not set; Onshape
@@ -139,6 +140,25 @@ names:
   sub-joints, also in xacro output). If only one is set, the other is written as `0`; without
   either, no `<dynamics>` element is emitted. MJCF export writes them as MuJoCo's `damping="..."`
   and `frictionloss="..."` joint attributes.
+- `gear_ratio` is never computed or applied to other values (`armature`, `effort` and `velocity`
+  stay joint-side as given); it is only exported, for revolute and prismatic joints (not BALL
+  sub-joints), as a standard URDF `<transmission>` after all joints:
+
+  ```xml
+  <transmission name="axis5_transmission">
+      <type>transmission_interface/SimpleTransmission</type>
+      <joint name="axis5">
+          <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
+      </joint>
+      <actuator name="axis5_motor">
+          <mechanicalReduction>50</mechanicalReduction>
+      </actuator>
+  </transmission>
+  ```
+
+  For prismatic joints it is motor radians per meter of joint travel. Xacro output keeps the
+  transmissions; tool xacros prefix the transmission, joint and actuator names like the joints.
+  Without the field, no transmission is emitted. MJCF export ignores it.
 - The overrides only take effect if the config is loaded **before** the robot is built:
 
   ```python

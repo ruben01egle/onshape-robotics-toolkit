@@ -18,6 +18,7 @@
 
 ### Features
 
+* add `gear_ratio` mate override in ORT.yaml, exported as a standard URDF `<transmission>` (`SimpleTransmission`, `mechanicalReduction`) for revolute and prismatic joints, kept and prefixed in xacro output
 * add `friction` and `damping` mate overrides in ORT.yaml, exported as the URDF `<dynamics>` element (MJCF `damping`/`frictionloss`) of revolute and prismatic joints
 * add `uniform_link_color` option to `Robot.from_graph()` (default gray `(0.5, 0.5, 0.5, 1.0)`) instead of a random color per link; pass `None` to restore the old random-per-part behavior
 * add `root_mate_name` parameter to `KinematicGraph.from_cad()` to select the kinematic root via a named mate-to-origin, avoiding the need for a throwaway dummy fixed part
